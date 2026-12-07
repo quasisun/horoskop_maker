@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Джйотиш Наади — годовой прогноз</title>
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .month-block { page-break-inside: auto; margin-bottom: 10px; }
+  .month-img { display:block; width:72mm; max-width:60%; margin:4px auto 10px; border-radius:10px;
+    border:1px solid rgba(223,34,39,0.25); box-shadow:0 3px 10px rgba(0,0,0,0.12); }
+  .cover-frame img { object-fit: contain; }
+  .wrap-form { max-width: 1000px; margin: 0 auto; padding: 24px 20px; }
+  .frow { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:12px; }
+  .frow > div { flex:1; min-width:150px; }
+</style>
+</head>
+<body>
+
+<header class="app-header no-print">
+  <h1 class="font-jaipur">Годовой прогноз · Наади Джйотиш</h1>
+  <p>Персональный прогноз на 2027 год и соляр · Вимшоттари-даша · гочара · Саде-сати · аянамша Лахири</p>
+</header>
+
+<div class="wrap-form no-print">
+  <div class="card">
+    <h2 class="font-jaipur">Данные для прогноза</h2>
+    <div class="frow">
+      <div><label>Имя клиента</label><input id="cname" type="text"></div>
+      <div><label>Астролог</label><input id="astrologer" type="text" value="Светлана Кройцер"></div>
+      <div><label>Дата составления</label><input id="reportDate" type="date"></div>
+      <div><label>Режим</label><select id="mode"><option value="2027">2027 (январь–декабрь)</option><option value="solar">Соляр (от дня рождения)</option></select></div>
+    </div>
+    <div class="frow">
+      <div><label>Дата рождения</label><input id="dob" type="date"></div>
+      <div><label>Время рождения</label><input id="tob" type="time"></div>
+      <div><label>Место</label><input id="place" type="text"></div>
+    </div>
+    <div class="frow">
+      <div><label>Широта</label><input id="lat" type="number" step="0.0001"></div>
+      <div><label>Долгота</label><input id="lon" type="number" step="0.0001"></div>
+      <div><label>Пояс UTC</label><input id="tz" type="number" step="0.25"></div>
+    </div>
+    <div class="toolbar">
+      <button class="btn btn-primary" id="btnGen" type="button">🔮 Построить прогноз</button>
+      <button class="btn btn-gold" id="btnPDF" type="button">⬇ Скачать PDF</button>
+    </div>
+    <p class="status-pill" style="margin-top:10px;">Образец строится автоматически для тестовой карты. Впишите свои данные и нажмите «Построить прогноз».</p>
+  </div>
+</div>
+
+<div class="report-preview" id="reportWrap" style="display:none;">
+  <div id="report-root"></div>
+</div>
+
+<!-- мандала-шаблон (для обложки при отсутствии картинки) -->
+<svg id="mandala-template" class="hidden" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"></svg>
+
+<script src="js/ephemeris.js"></script>
+<script src="js/astro-data.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/forecast.js"></script>
+<script src="js/interp.js"></script>
+<script src="js/lib/html2pdf.bundle.min.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

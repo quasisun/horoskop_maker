@@ -1,0 +1,178 @@
+/* ============================================================================
+ *  app.js — форма, расчёт 12 месяцев 2027 (или соляра), сборка отчёта в
+ *  фирменном стиле (обложка по лунному знаку, служебные поля, натальная карта,
+ *  обзор года, помесячный прогноз, упайи) и экспорт PDF.
+ * ========================================================================== */
+(function () {
+  'use strict';
+  var F = window.Forecast, I = window.Interp, $ = function (id) { return document.getElementById(id); };
+
+  var MONTH_RU = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+    'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  // вводные строки месяцев (связь с индийским календарём/сезоном) — нади-колорит
+  var RITUAL = [
+    'Январь в индийском календаре отвечает месяцу Пауша. Раньше в полнолуние этого месяца цари совершали пушьяснану — ритуальное омовение; поэтому месяц благоприятен для очищения, воды и внутренней тишины.',
+    'Февраль близок месяцу Магха — времени паломничеств и омовений в святых водах. Хорош для обетов, благотворительности и духовных начинаний.',
+    'Март связан с Пхалгуной и праздником Холи — временем обновления, прощения и радости. Благоприятен для примирения и новых замыслов.',
+    'Апрель отвечает Чайтре — началу лунного года. Время посадки семян дел, почитания Богини и свежих начинаний.',
+    'Май близок Вайшакхе — месяцу щедрости и дарения воды. Благоприятен для благотворительности и укрепления достатка.',
+    'Июнь связан с Джйештхой — временем почитания воды и предков, терпения в жару жизни.',
+    'Июль отвечает Ашадхе — преддверию сезона дождей и Чатурмасьи, времени обетов, умеренности и духовной сосредоточенности.',
+    'Август близок Шраване — священному месяцу Шивы; понедельники особо благоприятны для почитания и обетов.',
+    'Сентябрь связан с Бхадрападой — временем почитания Ганеши; хорош для устранения препятствий и начала учёбы.',
+    'Октябрь отвечает Ашвину с Наваратри и Дашахарой — победой света над тьмой; время силы Богини и завершения старых битв.',
+    'Ноябрь близок Картике с Дивали — праздником света и Лакшми; благоприятен для достатка, чистоты и новых союзов.',
+    'Декабрь связан с Маргаширшей — месяцем, который Кришна назвал лучшим среди месяцев; время преданности и внутреннего света.'
+  ];
+  var SIGN_IMG = ['01-aries.webp','02-taurus.jpg','03-gemini.jpg','04-cancer.jpg','05-leo.jpg','06-virgo.jpg',
+    '07-libra.jpg','08-scorpio.jpg','09-sagittarius.jpg','10-capricorn.jpg','11-aquarius.jpg','12-pisces.jpg'];
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+  function ruDate(iso){ if(!iso)return ''; var p=iso.split('-'); return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:iso; }
+
+  // 12 месяцев календарного 2027 (или от дня рождения — соляр)
+  function buildMonths(chart, tl, mode, birth) {
+    var months = [];
+    for (var k = 0; k < 12; k++) {
+      var midMs;
+      if (mode === 'solar') {
+        // от месяца рождения: k-й месяц солярного года
+        var dt = new Date(Date.UTC(2027, (birth.month - 1 + k), 15, 12, 0, 0));
+        midMs = dt.getTime();
+      } else {
+        midMs = Date.UTC(2027, k, 15, 12, 0, 0);
+      }
+      var d = F.dashaLevels(tl, midMs);
+      var sade = F.shaniStatus(chart.moonSign, midMs);
+      var moLabel = new Date(midMs).getUTCMonth();
+      months.push({ name: MONTH_RU[moLabel] + ' ' + new Date(midMs).getUTCFullYear(),
+        midMs: midMs, ritual: RITUAL[moLabel],
+        maha: d.maha, antar: d.antar, prat: d.prat, sade: sade, moIndex: moLabel });
+    }
+    return months;
+  }
+
+  function planetTable(nchart) {
+    var rows = ['<table class="r-table"><tr><th>Планета</th><th>Знак</th><th>Дом</th><th>Накшатра</th><th>Пада</th></tr>'];
+    rows.push('<tr><td><b>Лагна</b></td><td>' + nchart.lagna.sign + '</td><td>1</td><td>' + nchart.lagna.nakshatra + '</td><td>' + nchart.lagna.pada + '</td></tr>');
+    nchart.planets.forEach(function (p) {
+      rows.push('<tr><td><b>' + p.name + '</b></td><td>' + p.sign + '</td><td>' + p.house + '</td><td>' + p.nakshatra + '</td><td>' + p.pada + '</td></tr>');
+    });
+    return rows.join('') + '</table>';
+  }
+
+  function buildReport(data) {
+    var chart = data.chart, nchart = data.nchart, months = data.months;
+    var astrologer = esc(data.astrologer || 'Светлана Кройцер');
+    var fullName = esc(data.name || 'Клиент');
+    var footline = 'мастер — ' + astrologer + ' — астролог тамильской традиции Наади';
+    var signImg = 'images/signs/' + SIGN_IMG[chart.moonSign];
+    var yearTitle = data.mode === 'solar' ? 'Солярный прогноз' : 'Астрологический прогноз на 2027 год';
+
+    // ── обложка ──
+    var html = '<div class="page"><div class="page-bar-top"></div>' +
+      '<div class="report-content cover">' +
+        '<div class="cover-title font-jaipur">' + yearTitle + '</div>' +
+        '<div class="cover-type">Гороскоп по традиции Нади · лунный знак ' + F.SIGN_RU[chart.moonSign] + '</div>' +
+        '<div class="cover-frame" style="padding:6mm;">' +
+          '<img src="' + signImg + '" alt="" style="max-width:88%;max-height:150mm;border-radius:8px;" ' +
+            'onerror="this.style.display=\'none\'">' +
+          '<div class="cover-client" style="margin-top:8mm;"><div class="name font-jaipur">' + fullName + '</div>' +
+          '<div class="sub">' + esc(ruDate(data.dob)) + (data.tob ? ', ' + esc(data.tob) : '') + (data.place ? ' · ' + esc(data.place) : '') + '</div></div>' +
+        '</div>' +
+        '<div class="cover-meta">' +
+          '<div><span class="lbl">метод:</span> <b>Тамильская астрология Наади</b></div>' +
+          '<div><span class="lbl">система:</span> <b>Нирайна (сидерическая) · Лахири</b></div>' +
+          '<div><span class="lbl">лунный знак:</span> <b>' + F.SIGN_RU[chart.moonSign] + ' (накшатра ' + chart.moonNakName + ')</b></div>' +
+          '<div><span class="lbl">дата составления:</span> <b>' + esc(ruDate(data.reportDate)) + '</b></div>' +
+          '<div><span class="lbl">астролог:</span> <b>' + astrologer + '</b></div>' +
+        '</div>' +
+      '</div><div class="page-bar-bottom"><div class="footline">' + footline + '</div></div></div>';
+
+    // ── тело ──
+    var b = ['<div class="report-body"><div class="report-content">'];
+    b.push('<div class="r-h1 font-jaipur">Гороскоп по традиции Нади</div><div class="gold-sep"></div>');
+
+    // личность + карта
+    b.push('<div class="r-h2 font-jaipur">Кто вы по карте рождения</div>');
+    b.push('<p>' + esc(I.personality(chart)) + '</p>');
+    b.push('<div class="chart-wrap">' + window.Jyotish.renderSVG(nchart, { size: 320 }) + '</div>');
+    b.push('<div class="chart-legend">Северо-индийский стиль · цифры — номера знаков (1 — Овен … 12 — Рыбы)</div>');
+    b.push(planetTable(nchart));
+
+    // обзор года
+    b.push('<div class="r-h2 font-jaipur">Обзор года</div>');
+    var info = { maha: months[0].maha, antar: months[0].antar, midMs: months[5].midMs, sade: months[5].sade };
+    I.yearOverview(chart, info).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+
+    // помесячно
+    b.push('<div class="r-h1 font-jaipur" style="margin-top:14px;">Прогноз по месяцам</div><div class="gold-sep"></div>');
+    months.forEach(function (m) {
+      b.push('<div class="month-block">');
+      b.push('<div class="r-h2 font-jaipur">' + esc(m.name) + '</div>');
+      b.push('<img class="month-img" src="images/months/' + (m.moIndex + 1) + '.jpg" alt="" onerror="this.style.display=\'none\'">');
+      I.monthText(chart, m).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+      b.push('</div>');
+    });
+
+    // подвал
+    b.push('<div class="report-footer"><div class="school font-jaipur">Школа астрологии</div>' +
+      '<div class="lines">Тамильская традиция Наади Джйотиш<br>Сидерический зодиак (Нирайна) · Аянамша Лахири</div>' +
+      '<div class="sign">Астролог: <b>' + astrologer + '</b></div></div>');
+    b.push('</div></div>');
+
+    var furniture = '<div class="print-furniture"><div class="pf-top"></div><div class="pf-bottom"></div>' +
+      '<div class="pf-foot">' + footline + '</div></div>';
+    return html + b.join('') + furniture;
+  }
+
+  function generate() {
+    var dob = $('dob').value.split('-'), tob = ($('tob').value || '12:00').split(':');
+    var input = { year: +dob[0], month: +dob[1], day: +dob[2], hour: +tob[0], minute: +tob[1],
+      tzOffset: +$('tz').value, lat: +$('lat').value, lon: +$('lon').value };
+    var chart = F.natalChart(input);
+    var tl = F.buildTimeline(chart);
+    var mode = $('mode').value;
+    var months = buildMonths(chart, tl, mode, input);
+    var nchart = window.Jyotish.build(chart.raw);
+    var data = { chart: chart, nchart: nchart, months: months, mode: mode,
+      name: $('cname').value, dob: $('dob').value, tob: $('tob').value, place: $('place').value,
+      astrologer: $('astrologer').value, reportDate: $('reportDate').value };
+    $('report-root').innerHTML = buildReport(data);
+    $('reportWrap').style.display = 'block';
+    $('reportWrap').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function downloadPDF() {
+    if (typeof html2pdf === 'undefined') { alert('Модуль PDF не загрузился'); return; }
+    var src = $('report-root').cloneNode(true);
+    var pf = src.querySelector('.print-furniture'); if (pf) pf.remove();
+    var stage = document.createElement('div'); stage.className = 'pdf-stage';
+    var holder = document.createElement('div'); holder.className = 'pdf-doc';
+    while (src.firstChild) holder.appendChild(src.firstChild);
+    stage.appendChild(holder); document.body.appendChild(stage);
+    var opt = { margin: [12, 12, 14, 12], filename: 'prognoz-2027.pdf',
+      image: { type: 'jpeg', quality: 0.95 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1000 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] } };
+    var done = function () { if (stage.parentNode) stage.parentNode.removeChild(stage); };
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () {
+      html2pdf().set(opt).from(holder).save().then(done).catch(done);
+    });
+  }
+
+  function init() {
+    // тестовая карта по умолчанию (образец): 20.05.1990 14:30 Москва
+    $('cname').value = 'Анна Иванова';
+    $('dob').value = '1990-05-20'; $('tob').value = '14:30';
+    $('lat').value = '55.7558'; $('lon').value = '37.6173'; $('tz').value = '4';
+    $('place').value = 'Москва';
+    var t = new Date();
+    $('reportDate').value = t.getFullYear() + '-' + String(t.getMonth()+1).padStart(2,'0') + '-' + String(t.getDate()).padStart(2,'0');
+    $('btnGen').addEventListener('click', generate);
+    $('btnPDF').addEventListener('click', downloadPDF);
+    generate(); // сразу показываем образец
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
