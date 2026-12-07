@@ -117,6 +117,11 @@
     var b = ['<div class="report-body"><div class="report-content">'];
     b.push('<div class="r-h1 font-jaipur">Гороскоп по традиции Нади</div><div class="gold-sep"></div>');
 
+    // мистическая фраза-характеристика года
+    var ep = I.yearEpithet(chart, months);
+    b.push('<div class="year-epithet"><div class="ye-phrase font-jaipur">«' + esc(ep.p) + '»</div>' +
+      '<div class="ye-line">' + esc(ep.l) + '</div></div>');
+
     // приветственное слово астролога
     b.push('<div class="welcome-block"><div class="welcome-title font-jaipur">Приветственное слово</div>' +
       '<p>Дорогой друг!</p>' +
@@ -147,6 +152,10 @@
     // практический календарь (когда что начинать)
     b.push('<div class="r-h2 font-jaipur">Практический календарь года</div>');
     I.practicalCalendar(chart, months).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+
+    // духовная практика на год
+    b.push('<div class="r-h2 font-jaipur">Духовная практика на год</div>');
+    I.yearSpiritual(chart, months).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
 
     // помесячно
     b.push('<div class="r-h1 font-jaipur" style="margin-top:14px;">Прогноз по месяцам</div><div class="gold-sep"></div>');
