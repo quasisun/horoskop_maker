@@ -129,6 +129,10 @@
     var info = { maha: months[0].maha, antar: months[0].antar, midMs: months[5].midMs, sade: months[5].sade };
     I.yearOverview(chart, info).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
 
+    // практический календарь (когда что начинать)
+    b.push('<div class="r-h2 font-jaipur">Практический календарь года</div>');
+    I.practicalCalendar(chart, months).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+
     // помесячно
     b.push('<div class="r-h1 font-jaipur" style="margin-top:14px;">Прогноз по месяцам</div><div class="gold-sep"></div>');
     months.forEach(function (m) {

@@ -58,6 +58,32 @@
     Ketu:'почитание Ганеши, помощь животным, разноцветное, мантра «Ом Кетаве Намах»'
   };
 
+  // ── сферы жизни для практического свода ─────────────────────────────────
+  var SPHERE = {
+    money: { k:['Jupiter','Mercury','Venus'], label:'денег и вложений (инвестиции, крупные покупки, сделки)' },
+    love:  { k:['Venus','Jupiter'],           label:'отношений и любви (знакомства, сближение, брак)' },
+    move:  { k:['Moon','Mercury','Mars'],      label:'переезда, смены жилья и дальних поездок' },
+    start: { k:['Sun','Jupiter','Mars'],       label:'новых начинаний, карьеры и важных решений' }
+  };
+  function sphereScore(chart, m, sph) {
+    var sp = SPHERE[sph], s = 0;
+    if (sp.k.indexOf(m.prat) !== -1) s += 2;    // пратьянтара сильнее задаёт тон
+    if (sp.k.indexOf(m.antar) !== -1) s += 1;
+    sp.k.forEach(function (k) { s += F.gocharaRow(k, m.midMs, chart.moonSign).good ? 1 : -1; });
+    if (m.sade.active) s += (sph === 'love') ? -1 : -2; // Саде-сати не любит крупных решений
+    else if (m.sade.small) s -= 1;
+    return s;
+  }
+  function monthSpheres(chart, m) {
+    var good = [], bad = [];
+    Object.keys(SPHERE).forEach(function (sph) {
+      var sc = sphereScore(chart, m, sph);
+      if (sc >= 2) good.push(SPHERE[sph].label);
+      else if (sc <= -1) bad.push(SPHERE[sph].label);
+    });
+    return { good: good, bad: bad };
+  }
+
   function housesRuled(chart, planet) {
     var lag = chart.lagnaSign, out = [];
     for (var s = 0; s < 12; s++) if (F.SIGN_LORD[s] === planet) out.push(((s - lag + 12) % 12) + 1);
@@ -79,7 +105,9 @@
       'Стрелец':'оптимизм, прямодушие и устремление к высшему','Козерог':'дисциплина, целеустремлённость и ответственность',
       'Водолей':'независимость, оригинальность и широта взглядов','Рыбы':'сострадание, мечтательность и духовная чуткость'
     };
-    return 'Лагна (восходящий знак) — ' + lag + ': ' + LAGNA[lag] + '. ' +
+    return 'Внемлите, как мудрец Ломаша наставлял ученика Суджанму: природа человека ' +
+      'узнаётся по знаку восхода и по Луне. ' +
+      'Лагна (восходящий знак) — ' + lag + ': ' + LAGNA[lag] + '. ' +
       'Луна в знаке ' + F.SIGN_RU[chart.moonSign] + ' (накшатра ' + chart.moonNakName +
       ', пада ' + chart.moonPada + ') задаёт строй ума и чувств. Именно от Луны в традиции Нади ' +
       'читается течение года — её знак и есть ваш «лунный знак».';
@@ -115,9 +143,11 @@
       ' Сатурн — по ' + st.signRu + ' (' + st.house + '-й дом от Луны): ' + st.note +
       ' Раху — по ' + rt.signRu + ' (' + rt.house + '-й дом): ' + rt.note);
     if (info.sade.active) {
-      p.push('Главная тема года — Саде-сати: ' + info.sade.phase + '. Это семилетний период взросления ' +
-        'через испытания и перестройку опор. Сатурн здесь не наказывает, а закаляет: он забирает лишнее и ' +
-        'оставляет настоящее. Важны терпение, дисциплина, служение и опора на духовную практику.');
+      p.push('Главная тема года — поступь Шани, владыки времени и кармы. Над вашей Луной лежит тень ' +
+        'Саде-сати (' + info.sade.phase + '). Как учит Ломаша-самхита, это не кара, а семилетняя школа ' +
+        'взросления: Шани испытывает человека и перестраивает его опоры, забирая лишнее и оставляя ' +
+        'подлинное. Кто в эту пору держится терпения, дисциплины, служения и духовной практики, тому ' +
+        'владыка времени воздаёт сполна.');
     } else if (info.sade.small) {
       p.push('Отдельно отметим: ' + info.sade.small + ' — период требует осторожности в делах и здоровье.');
     }
@@ -147,10 +177,18 @@
     if (good.length) out.push('Поддерживают: ' + good.join(' '));
     if (hard.length) out.push('Требуют внимания: ' + hard.join(' '));
 
-    // Саде-сати / малые панчоти в этот месяц
-    if (m.sade.active) out.push('Саде-сати — ' + m.sade.phase + ' — продолжает действовать: ' +
-      'не затевайте крупных авантюр, опирайтесь на проверенное, берегите здоровье и настроение.');
-    else if (m.sade.small) out.push(m.sade.small + ': период повышенной нагрузки — осторожность в делах и здоровье.');
+    // Саде-сати / малые панчоти в этот месяц — древним голосом
+    if (m.sade.active) out.push('В эти дни на вас давит Шани — владыка времени и кармы: идёт Саде-сати (' +
+      m.sade.phase + '). Как предупреждает Ломаша-самхита, в такую пору не затевают крупных начинаний и ' +
+      'не искушают судьбу; мудрый же опирается на проверенное, умеряет желания, бережёт здоровье и дух, ' +
+      'и Шани, забрав лишнее, воздаёт за терпение.');
+    else if (m.sade.small) out.push('Тень Шани касается вас (' + m.sade.small + '): пора повышенной нагрузки — ' +
+      'будьте осмотрительны в делах и внимательны к здоровью.');
+
+    // практический свод месяца — для жизни
+    var sp = monthSpheres(chart, m);
+    if (sp.good.length) out.push('Благоприятное время месяца — для ' + sp.good.join('; для ') + '.');
+    if (sp.bad.length) out.push('С чем лучше повременить в этом месяце: ' + sp.bad.join('; ') + '.');
 
     // практический вывод + упайя
     var focusPlanet = m.sade.active ? 'Saturn' : m.prat;
@@ -159,9 +197,42 @@
     return out;
   }
 
+  // ── практический свод года: когда что начинать ──────────────────────────
+  function practicalCalendar(chart, months) {
+    var out = ['Как наставляет традиция Ломаша-самхиты, всякое дело спорится в свой срок — ' +
+      'когда его поддерживают и дарующая плоды даша, и благосклонные транзиты. Вот сводка года ' +
+      'по главным сферам жизни.'];
+    Object.keys(SPHERE).forEach(function (sph) {
+      var scored = months.map(function (m) { return { name: String(m.name).split(' ')[0], sc: sphereScore(chart, m, sph) }; });
+      var mx = Math.max.apply(null, scored.map(function (x) { return x.sc; }));
+      var mn = Math.min.apply(null, scored.map(function (x) { return x.sc; }));
+      var best = scored.filter(function (x) { return x.sc === mx && mx >= 1; }).map(function (x) { return x.name; });
+      var avoid = scored.filter(function (x) { return x.sc === mn && mn <= -1; }).map(function (x) { return x.name; });
+      var line = '— Для ' + SPHERE[sph].label + ': ';
+      line += best.length ? 'благоприятно — ' + best.join(', ') + '.' : 'ярко выраженных месяцев нет, действуйте по обстоятельствам.';
+      if (avoid.length) line += ' Лучше повременить — ' + avoid.join(', ') + '.';
+      out.push(line);
+    });
+    // наиболее напряжённые месяцы (по совокупности транзитов и пика Шани) — 2–3
+    var gen = months.map(function (m) {
+      var s = 0;
+      F.PLANETS9.forEach(function (k) { s += F.gocharaRow(k, m.midMs, chart.moonSign).good ? 1 : -1; });
+      if (m.sade.active && m.sade.rel === 1) s -= 2;
+      if (m.sade.small) s -= 2;
+      return { name: String(m.name).split(' ')[0], sc: s };
+    });
+    var gmin = Math.min.apply(null, gen.map(function (x) { return x.sc; }));
+    var hard = gen.filter(function (x) { return x.sc <= gmin + 1; }).map(function (x) { return x.name; }).slice(0, 3);
+    if (hard.length) out.push('Наиболее напряжённые месяцы года — ' + hard.join(', ') +
+      '. По слову древних, в такую пору Шани испытывает человека: берегите здоровье, не начинайте рискованного, ' +
+      'а опорой держите терпение, служение и духовную практику.');
+    return out;
+  }
+
   root.Interp = {
     personality: personality, dashaText: dashaText, yearOverview: yearOverview,
-    monthText: monthText, houseOf: houseOf, UPAYA: UPAYA, SIG: SIG
+    monthText: monthText, practicalCalendar: practicalCalendar, monthSpheres: monthSpheres,
+    houseOf: houseOf, UPAYA: UPAYA, SIG: SIG
   };
 
 })(typeof window !== 'undefined' ? window : this);
