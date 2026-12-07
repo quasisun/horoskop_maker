@@ -26,6 +26,30 @@
   ];
   var SIGN_IMG = ['01-aries.webp','02-taurus.jpg','03-gemini.jpg','04-cancer.jpg','05-leo.jpg','06-virgo.jpg',
     '07-libra.jpg','08-scorpio.jpg','09-sagittarius.jpg','10-capricorn.jpg','11-aquarius.jpg','12-pisces.jpg'];
+  var HINDU_MONTH = ['Пауша','Магха','Пхалгуна','Чайтра','Вайшакха','Джйештха',
+    'Ашадха','Шравана','Бхадрапада','Ашвин','Картика','Маргаширша'];
+
+  // золотой медальон с лотосом и номером месяца
+  function medallion(num) {
+    var p = '';
+    for (var i = 0; i < 8; i++) {
+      p += '<ellipse cx="50" cy="23" rx="6" ry="13" fill="#df2227" fill-opacity="0.16" ' +
+        'stroke="#c9a24b" stroke-width="1" transform="rotate(' + (i * 45) + ' 50 50)"/>';
+    }
+    return '<svg class="md-medallion" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
+      '<circle cx="50" cy="50" r="47" fill="#fffdf6" stroke="#c9a24b" stroke-width="2"/>' + p +
+      '<circle cx="50" cy="50" r="17" fill="#fff" stroke="#c9a24b" stroke-width="1.5"/>' +
+      '<text x="50" y="58" text-anchor="middle" font-size="22" font-family="Arial" font-weight="bold" fill="#b8860b">' + num + '</text></svg>';
+  }
+  // праздничный разделитель месяца
+  function monthDivider(moIndex, name) {
+    var word = String(name).split(' ')[0];
+    return '<div class="month-divider"><div class="md-rule left"></div>' +
+      '<div class="md-center">' + medallion(moIndex + 1) +
+      '<div class="md-title font-jaipur">' + esc(word.toUpperCase()) + '</div>' +
+      '<div class="md-sub">месяц ' + HINDU_MONTH[moIndex] + '</div></div>' +
+      '<div class="md-rule right"></div></div>';
+  }
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
   function ruDate(iso){ if(!iso)return ''; var p=iso.split('-'); return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:iso; }
@@ -109,7 +133,7 @@
     b.push('<div class="r-h1 font-jaipur" style="margin-top:14px;">Прогноз по месяцам</div><div class="gold-sep"></div>');
     months.forEach(function (m) {
       b.push('<div class="month-block">');
-      b.push('<div class="r-h2 font-jaipur">' + esc(m.name) + '</div>');
+      b.push(monthDivider(m.moIndex, m.name));
       b.push('<img class="month-img" src="images/months/' + (m.moIndex + 1) + '.jpg" alt="" onerror="this.style.display=\'none\'">');
       I.monthText(chart, m).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
       b.push('</div>');

@@ -6,7 +6,22 @@
 <title>Джйотиш Наади — годовой прогноз</title>
 <link rel="stylesheet" href="css/styles.css">
 <style>
-  .month-block { page-break-inside: auto; margin-bottom: 10px; }
+  /* праздничные разделители месяцев */
+  .month-block { page-break-inside: auto; margin: 16px 0; padding: 14px 18px 10px;
+    position: relative; border: 1px solid rgba(201,162,75,0.45); border-radius: 14px;
+    background: linear-gradient(#fffdf6, #fffafc); box-shadow: 0 2px 10px rgba(201,162,75,0.10); }
+  .month-block::before, .month-block::after { content:''; position:absolute; width:16px; height:16px;
+    border:2px solid #c9a24b; opacity:0.6; }
+  .month-block::before { top:5px; left:5px; border-right:none; border-bottom:none; border-radius:6px 0 0 0; }
+  .month-block::after  { bottom:5px; right:5px; border-left:none; border-top:none; border-radius:0 0 6px 0; }
+  .month-divider { display:flex; align-items:center; justify-content:center; gap:12px; margin:2px 0 12px; }
+  .md-rule { flex:1; height:0; max-width:170px; border-top:1.5px solid #c9a24b; position:relative; }
+  .md-rule::after { content:'◆'; color:#c9a24b; font-size:9px; position:absolute; top:-7px; }
+  .md-rule.left::after { right:0; } .md-rule.right::after { left:0; }
+  .md-center { text-align:center; }
+  .md-medallion { width:56px; height:56px; display:block; margin:0 auto 3px; }
+  .md-title { font-family:'Jaipur',Arial,sans-serif; color:#8d1c1c; font-size:27px; line-height:1; letter-spacing:1px; }
+  .md-sub { font-size:12px; color:#b8860b; margin-top:3px; font-style:italic; }
   .month-img { display:block; width:72mm; max-width:60%; margin:4px auto 10px; border-radius:10px;
     border:1px solid rgba(223,34,39,0.25); box-shadow:0 3px 10px rgba(0,0,0,0.12); }
   .cover-frame img { object-fit: contain; }
