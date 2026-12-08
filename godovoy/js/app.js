@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   var F = window.Forecast, I = window.Interp, $ = function (id) { return document.getElementById(id); };
+  var clientMode = false;
 
   var MONTH_RU = ['Январь','Февраль','Март','Апрель','Май','Июнь',
     'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -207,7 +208,8 @@
       astrologer: $('astrologer').value, reportDate: $('reportDate').value };
     $('report-root').innerHTML = buildReport(data);
     $('reportWrap').style.display = 'block';
-    $('reportWrap').scrollIntoView({ behavior: 'smooth' });
+    var cl = $('clientLoading'); if (cl) cl.style.display = 'none';
+    if (!clientMode) $('reportWrap').scrollIntoView({ behavior: 'smooth' });
   }
 
   function downloadPDF() {
@@ -229,17 +231,67 @@
     });
   }
 
+  // исторический часовой пояс по IANA-зоне на дату рождения
+  function offsetForDate(iana, y, mo, d, h, mi) {
+    try {
+      function offAt(instant) {
+        var dtf = new Intl.DateTimeFormat('en-US', { timeZone: iana, hour12: false,
+          year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        var p = {}; dtf.formatToParts(instant).forEach(function (x) { p[x.type] = x.value; });
+        var hh = p.hour === '24' ? 0 : +p.hour;
+        return (Date.UTC(+p.year, +p.month - 1, +p.day, hh, +p.minute, +p.second) - instant.getTime()) / 3600000;
+      }
+      var g = Date.UTC(y, mo - 1, d, h, mi, 0), o1 = offAt(new Date(g));
+      return Math.round(offAt(new Date(g - o1 * 3600000)) * 4) / 4;
+    } catch (e) { return null; }
+  }
+  // геокодирование города (онлайн) → координаты + пояс → генерация
+  function geocodeAndGen() {
+    var place = $('place').value.trim();
+    fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(place) + '&count=1&language=ru&format=json')
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var r = data && data.results && data.results[0];
+        if (r) {
+          $('lat').value = r.latitude; $('lon').value = r.longitude;
+          var dob = $('dob').value.split('-'), tob = ($('tob').value || '12:00').split(':');
+          var off = r.timezone ? offsetForDate(r.timezone, +dob[0], +dob[1], +dob[2], +tob[0] || 0, +tob[1] || 0) : null;
+          $('tz').value = (off == null) ? Math.round(r.longitude / 15) : off;
+        }
+        generate();
+      }).catch(function () { generate(); });
+  }
+
   function init() {
-    // тестовая карта по умолчанию (образец): 20.05.1990 14:30 Москва
-    $('cname').value = 'Анна Иванова';
-    $('dob').value = '1990-05-20'; $('tob').value = '14:30';
-    $('lat').value = '55.7558'; $('lon').value = '37.6173'; $('tz').value = '4';
-    $('place').value = 'Москва';
     var t = new Date();
-    $('reportDate').value = t.getFullYear() + '-' + String(t.getMonth()+1).padStart(2,'0') + '-' + String(t.getDate()).padStart(2,'0');
+    $('reportDate').value = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
     $('btnGen').addEventListener('click', generate);
     $('btnPDF').addEventListener('click', downloadPDF);
-    generate(); // сразу показываем образец
+    $('btnPDF2').addEventListener('click', downloadPDF);
+
+    var q = new URLSearchParams(location.search);
+    var hasParams = q.has('dob') || q.has('place');
+    var set = function (id, key) { var v = q.get(key); if (v != null && v !== '') $(id).value = v; };
+    set('cname', 'name'); set('cname', 'cname'); set('dob', 'dob'); set('tob', 'tob');
+    set('place', 'place'); set('lat', 'lat'); set('lon', 'lon'); set('tz', 'tz');
+    set('astrologer', 'astrologer'); set('mode', 'mode');
+    if (q.get('date')) $('reportDate').value = q.get('date');
+
+    if (hasParams) {
+      // режим клиента: прячем форму, показываем сразу готовый гороскоп
+      clientMode = true;
+      var fw = document.querySelector('.wrap-form'); if (fw) fw.style.display = 'none';
+      $('clientbar').style.display = 'block';
+      if ($('place').value && (!$('lat').value || !$('tz').value)) geocodeAndGen();
+      else generate();
+    } else {
+      // образец по умолчанию (тестовая карта): 20.05.1990 14:30 Москва
+      $('cname').value = 'Анна Иванова';
+      $('dob').value = '1990-05-20'; $('tob').value = '14:30';
+      $('lat').value = '55.7558'; $('lon').value = '37.6173'; $('tz').value = '4';
+      $('place').value = 'Москва';
+      generate();
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
