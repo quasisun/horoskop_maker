@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var F = window.Forecast, I = window.Interp, $ = function (id) { return document.getElementById(id); };
-  var clientMode = false;
+  var clientMode = false, demoMode = false, orderUrl = 'https://goroskop1008.ru';
 
   var MONTH_RU = ['Январь','Февраль','Март','Апрель','Май','Июнь',
     'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -86,6 +86,17 @@
     return rows.join('') + '</table>';
   }
 
+  function ctaBlock(url) {
+    return '<div class="cta-block"><div class="cta-title font-jaipur">Это — ознакомительная версия</div>' +
+      '<p>Полный персональный прогноз на 2027 год включает:</p><ul>' +
+      '<li>подробный разбор <b>всех 12 месяцев</b> — положение планет, что это значит для вас, упайи;</li>' +
+      '<li><b>практический календарь</b> по всем сферам: деньги и вложения, отношения, переезд, новые начинания;</li>' +
+      '<li><b>духовные практики (садханы)</b> с мантрами — что, сколько и как читать;</li>' +
+      '<li>разбор личности и натальную карту;</li>' +
+      '<li>готовый <b>PDF</b> — сохранить и распечатать.</li></ul>' +
+      '<a class="cta-btn" href="' + esc(url) + '" target="_blank" rel="noopener">Заказать полный гороскоп →</a></div>';
+  }
+
   function buildReport(data) {
     var chart = data.chart, nchart = data.nchart, months = data.months;
     var astrologer = esc(data.astrologer || 'Светлана Кройцер');
@@ -122,6 +133,7 @@
     var ep = I.yearEpithet(chart, months);
     b.push('<div class="year-epithet"><div class="ye-phrase font-jaipur">«' + esc(ep.p) + '»</div>' +
       '<div class="ye-line">' + esc(ep.l) + '</div></div>');
+    if (data.demo) b.push('<div class="demo-badge">Ознакомительная версия</div>');
 
     // приветственное слово астролога
     b.push('<div class="welcome-block"><div class="welcome-title font-jaipur">Приветственное слово</div>' +
@@ -150,38 +162,53 @@
     var info = { maha: months[0].maha, antar: months[0].antar, midMs: months[5].midMs, sade: months[5].sade };
     I.yearOverview(chart, info).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
 
-    // практический календарь (когда что начинать)
-    b.push('<div class="r-h2 font-jaipur">Практический календарь года</div>');
-    I.practicalCalendar(chart, months).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+    if (data.demo) {
+      // ── ДЕМО: тизер календаря + один месяц + призыв заказать ──
+      var pc = I.practicalCalendar(chart, months);
+      b.push('<div class="r-h2 font-jaipur">Практический календарь года</div>');
+      b.push('<p>' + esc(pc[0]) + '</p>');
+      if (pc[1]) b.push('<p>' + esc(pc[1]) + '</p>');
+      b.push('<p class="locked">🔒 Полный календарь по всем сферам — деньги и вложения, отношения, ' +
+        'переезд, новые начинания, а также месяцы осторожности — в полной версии прогноза.</p>');
 
-    // духовная практика на год
-    b.push('<div class="r-h2 font-jaipur">Духовная практика на год</div>');
-    I.yearSpiritual(chart, months).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
-
-    // помесячно
-    b.push('<div class="r-h1 font-jaipur" style="margin-top:14px;">Прогноз по месяцам</div><div class="gold-sep"></div>');
-    months.forEach(function (m) {
-      b.push('<div class="month-block">');
-      b.push(monthDivider(m.moIndex, m.name));
-      b.push('<img class="month-img" src="images/months/' + (m.moIndex + 1) + '.jpg" alt="" onerror="this.style.display=\'none\'">');
-      I.monthText(chart, m).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+      b.push('<div class="r-h1 font-jaipur" style="margin-top:14px;">Заглянем в один месяц</div><div class="gold-sep"></div>');
+      var dm = months[0];
+      b.push('<div class="month-block">' + monthDivider(dm.moIndex, dm.name) +
+        '<img class="month-img" src="images/months/' + (dm.moIndex + 1) + '.jpg" alt="" onerror="this.style.display=\'none\'">');
+      I.monthText(chart, dm).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
       b.push('</div>');
-    });
+      b.push('<p class="locked">🔒 Остальные 11 месяцев, духовные практики и упайи — в полной версии.</p>');
+      b.push(ctaBlock(data.orderUrl));
+    } else {
+      // ── ПОЛНАЯ ВЕРСИЯ ──
+      b.push('<div class="r-h2 font-jaipur">Практический календарь года</div>');
+      I.practicalCalendar(chart, months).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
 
-    // список литературы и источников
-    b.push('<div class="r-h2 font-jaipur">Список литературы и источников</div>');
-    b.push('<p>Прогноз опирается на классические тексты ведической астрологии (Джйотиш), прежде всего ' +
-      'традиции Нади:</p>');
-    b.push('<ul class="biblio">' +
-      '<li><b>Ломаша-самхита</b> (Lomasa Samhita) — основной источник традиции, метода и голоса;</li>' +
-      '<li><b>Брихат Парашара Хора Шастра</b> (Махариши Парашара) — система Вимшоттари-даши;</li>' +
-      '<li><b>Пхаладипика</b> (Мантешвара) — результаты транзитов планет (гочара);</li>' +
-      '<li><b>Брихат-самхита</b> (Варахамихира) — учение о гочаре и Веддхе;</li>' +
-      '<li><b>Бхригу Нанди Нади</b> — подход традиции Нади;</li>' +
-      '<li>классические трактаты по прогностике индийской астрологии.</li></ul>');
-    b.push('<p class="biblio-note">Положения планет рассчитаны по высокоточным эфемеридам; аянамша — ' +
-      'Лахири, сидерический зодиак (Нирайна), узлы средние. Прогноз носит информационно-просветительский ' +
-      'характер и не отменяет вашей свободной воли.</p>');
+      b.push('<div class="r-h2 font-jaipur">Духовная практика на год</div>');
+      I.yearSpiritual(chart, months).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+
+      b.push('<div class="r-h1 font-jaipur" style="margin-top:14px;">Прогноз по месяцам</div><div class="gold-sep"></div>');
+      months.forEach(function (m) {
+        b.push('<div class="month-block">' + monthDivider(m.moIndex, m.name) +
+          '<img class="month-img" src="images/months/' + (m.moIndex + 1) + '.jpg" alt="" onerror="this.style.display=\'none\'">');
+        I.monthText(chart, m).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+        b.push('</div>');
+      });
+
+      b.push('<div class="r-h2 font-jaipur">Список литературы и источников</div>');
+      b.push('<p>Прогноз опирается на классические тексты ведической астрологии (Джйотиш), прежде всего ' +
+        'традиции Нади:</p>');
+      b.push('<ul class="biblio">' +
+        '<li><b>Ломаша-самхита</b> (Lomasa Samhita) — основной источник традиции, метода и голоса;</li>' +
+        '<li><b>Брихат Парашара Хора Шастра</b> (Махариши Парашара) — система Вимшоттари-даши;</li>' +
+        '<li><b>Пхаладипика</b> (Мантешвара) — результаты транзитов планет (гочара);</li>' +
+        '<li><b>Брихат-самхита</b> (Варахамихира) — учение о гочаре и Веддхе;</li>' +
+        '<li><b>Бхригу Нанди Нади</b> — подход традиции Нади;</li>' +
+        '<li>классические трактаты по прогностике индийской астрологии.</li></ul>');
+      b.push('<p class="biblio-note">Положения планет рассчитаны по высокоточным эфемеридам; аянамша — ' +
+        'Лахири, сидерический зодиак (Нирайна), узлы средние. Прогноз носит информационно-просветительский ' +
+        'характер и не отменяет вашей свободной воли.</p>');
+    }
 
     // подвал
     b.push('<div class="report-footer"><div class="school font-jaipur">Школа астрологии</div>' +
@@ -205,7 +232,8 @@
     var nchart = window.Jyotish.build(chart.raw);
     var data = { chart: chart, nchart: nchart, months: months, mode: mode,
       name: $('cname').value, dob: $('dob').value, tob: $('tob').value, place: $('place').value,
-      astrologer: $('astrologer').value, reportDate: $('reportDate').value };
+      astrologer: $('astrologer').value, reportDate: $('reportDate').value,
+      demo: demoMode, orderUrl: orderUrl };
     $('report-root').innerHTML = buildReport(data);
     $('reportWrap').style.display = 'block';
     var cl = $('clientLoading'); if (cl) cl.style.display = 'none';
@@ -276,6 +304,8 @@
     set('place', 'place'); set('lat', 'lat'); set('lon', 'lon'); set('tz', 'tz');
     set('astrologer', 'astrologer'); set('mode', 'mode');
     if (q.get('date')) $('reportDate').value = q.get('date');
+    demoMode = q.has('demo');
+    if (q.get('order')) orderUrl = q.get('order');
 
     if (hasParams) {
       // режим клиента: прячем форму, показываем сразу готовый гороскоп
