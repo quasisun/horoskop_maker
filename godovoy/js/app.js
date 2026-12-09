@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var F = window.Forecast, I = window.Interp, $ = function (id) { return document.getElementById(id); };
-  var clientMode = false, demoMode = false, orderUrl = 'https://goroskop1008.ru';
+  var clientMode = false, demoMode = false, orderUrl = 'https://goroskop1008.ru', promoCode = '';
 
   var MONTH_RU = ['Январь','Февраль','Март','Апрель','Май','Июнь',
     'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -86,14 +86,15 @@
     return rows.join('') + '</table>';
   }
 
-  function ctaBlock(url) {
+  function ctaBlock(url, promo) {
+    var promoHtml = promo ? '<div class="promo-line">🎁 Ваш промокод на полную версию: <b>' + esc(promo) + '</b></div>' : '';
     return '<div class="cta-block"><div class="cta-title font-jaipur">Это — ознакомительная версия</div>' +
       '<p>Полный персональный прогноз на 2027 год включает:</p><ul>' +
       '<li>подробный разбор <b>всех 12 месяцев</b> — положение планет, что это значит для вас, упайи;</li>' +
       '<li><b>практический календарь</b> по всем сферам: деньги и вложения, отношения, переезд, новые начинания;</li>' +
       '<li><b>духовные практики (садханы)</b> с мантрами — что, сколько и как читать;</li>' +
       '<li>разбор личности и натальную карту;</li>' +
-      '<li>готовый <b>PDF</b> — сохранить и распечатать.</li></ul>' +
+      '<li>готовый <b>PDF</b> — сохранить и распечатать.</li></ul>' + promoHtml +
       '<a class="cta-btn" href="' + esc(url) + '" target="_blank" rel="noopener">Заказать полный гороскоп →</a></div>';
   }
 
@@ -178,7 +179,7 @@
       I.monthText(chart, dm).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
       b.push('</div>');
       b.push('<p class="locked">🔒 Остальные 11 месяцев, духовные практики и упайи — в полной версии.</p>');
-      b.push(ctaBlock(data.orderUrl));
+      b.push(ctaBlock(data.orderUrl, data.promo));
     } else {
       // ── ПОЛНАЯ ВЕРСИЯ ──
       b.push('<div class="r-h2 font-jaipur">Практический календарь года</div>');
@@ -233,7 +234,7 @@
     var data = { chart: chart, nchart: nchart, months: months, mode: mode,
       name: $('cname').value, dob: $('dob').value, tob: $('tob').value, place: $('place').value,
       astrologer: $('astrologer').value, reportDate: $('reportDate').value,
-      demo: demoMode, orderUrl: orderUrl };
+      demo: demoMode, orderUrl: orderUrl, promo: promoCode };
     $('report-root').innerHTML = buildReport(data);
     $('reportWrap').style.display = 'block';
     var cl = $('clientLoading'); if (cl) cl.style.display = 'none';
@@ -306,6 +307,7 @@
     if (q.get('date')) $('reportDate').value = q.get('date');
     demoMode = q.has('demo');
     if (q.get('order')) orderUrl = q.get('order');
+    if (q.get('promo')) promoCode = q.get('promo');
 
     if (hasParams) {
       // режим клиента: прячем форму, показываем сразу готовый гороскоп
