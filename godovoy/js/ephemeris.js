@@ -260,6 +260,82 @@
    *  АСЦЕНДЕНТ (Лагна) — тропическая долгота даты.
    *  jd — UT; lonEast — долгота места (восток +); latDeg — широта.
    * ===================================================================== */
+  /* =======================================================================
+   *  ВОСХОД СОЛНЦА. Итерация часового угла: местное звёздное время,
+   *  прямое восхождение Солнца (из нашей долготы Meeus) и h0 = −0,83°
+   *  (радиус диска + средняя рефракция). Высота над морем не вводится.
+   *  Старт — 6:00 среднего солнечного времени, поэтому для восточных
+   *  долгот восход может прийтись на предыдущие сутки по UT: это утро
+   *  названной гражданской даты. Если Солнце не восходит (полярный
+   *  день или ночь), берётся местный средний полдень.
+   *  Проверено: Москва 21.06 — около 03:44 мск, Нью-Йорк 01.01.2000 —
+   *  около 07:20 EST.
+   * ===================================================================== */
+  function gmstDegrees(jd) {
+    var T = (jd - 2451545.0) / 36525.0;
+    return norm360(280.46061837 + 360.98564736629 * (jd - 2451545.0)
+      + 0.000387933 * T * T - T * T * T / 38710000);
+  }
+  function sunriseJulian(y, m, d, lat, lonEast) {
+    var jd0 = julianDay(y, m, d, 0);
+    var ut = 6 - lonEast / 15;
+    var polar = false;
+    for (var i = 0; i < 10; i++) {
+      var jd = jd0 + ut / 24;
+      var lambda = sunLongitude(jd);
+      var eps = obliquity(jd);
+      var ra = norm360(Math.atan2(cosd(eps) * sind(lambda), cosd(lambda)) * RAD);
+      var sinDec = sind(eps) * sind(lambda);
+      if (sinDec > 1) sinDec = 1;
+      if (sinDec < -1) sinDec = -1;
+      var dec = Math.asin(sinDec) * RAD;
+      var h0 = -0.8333;
+      var cosH = (sind(h0) - sind(lat) * sind(dec)) / (cosd(lat) * cosd(dec));
+      if (!(cosH < 1) || !(cosH > -1)) { polar = true; break; }
+      var H = Math.acos(cosH) * RAD;
+      var lst = norm360(gmstDegrees(jd) + lonEast);
+      var ha = norm360(lst - ra);
+      if (ha > 180) ha -= 360;
+      var dHa = (-H) - ha;
+      if (dHa > 180) dHa -= 360;
+      if (dHa < -180) dHa += 360;
+      ut += dHa / 15.04107;
+    }
+    if (polar) ut = 12 - lonEast / 15;
+    return jd0 + ut / 24;
+  }
+
+  /* =======================================================================
+   *  ПАНЧАНГА на момент jd (UT).
+   *  Титхи и карана — по угловому расстоянию Луны от Солнца
+   *  (аянамша в разности сокращается). Накшатра — сидерическая долгота
+   *  Луны (Лахири). Йога — сумма сидерических долгот Солнца и Луны.
+   *  Индексы: титхи 0..29, накшатра 0..26, йога 0..26, карана 0..59.
+   * ===================================================================== */
+  function panchangaAt(jd) {
+    var ayan = ayanamshaLahiri(jd);
+    var sunSid = norm360(sunLongitude(jd) - ayan);
+    var moonSid = norm360(moonLongitude(jd) - ayan);
+    var elong = norm360(moonSid - sunSid);
+    var tithiIndex = Math.floor(elong / 12);
+    if (tithiIndex > 29) tithiIndex = 29;
+    var nakIndex = Math.floor(moonSid / (360 / 27));
+    if (nakIndex > 26) nakIndex = 26;
+    var yogaIndex = Math.floor(norm360(sunSid + moonSid) / (360 / 27));
+    if (yogaIndex > 26) yogaIndex = 26;
+    var karanaIndex = Math.floor(elong / 6);
+    if (karanaIndex > 59) karanaIndex = 59;
+    return {
+      tithiIndex: tithiIndex,
+      nakIndex: nakIndex,
+      yogaIndex: yogaIndex,
+      karanaIndex: karanaIndex,
+      sunSid: sunSid,
+      moonSid: moonSid,
+      elong: elong
+    };
+  }
+
   function ascendantTropical(jd, lonEast, latDeg) {
     var T = (jd - 2451545.0) / 36525.0;
     // среднее звёздное время по Гринвичу (градусы)
@@ -331,6 +407,8 @@
     planetLongitude: planetLongitude,
     rahuLongitudeMean: rahuLongitudeMean,
     ascendantTropical: ascendantTropical,
+    sunriseJulian: sunriseJulian,
+    panchangaAt: panchangaAt,
     computeChart: computeChart,
     norm360: norm360
   };

@@ -176,6 +176,51 @@
     return { bav: bav, sav: sav };
   }
 
+  /* ── ПАНЧАНГА: имена и календарь на восходе ──────────────────────────── */
+  var TITHI_BASE = ['Пратипада','Двития','Трития','Чатуртхи','Панчами','Шаштхи','Саптами','Аштами','Навами','Дашами','Экадаши','Двадаши','Трайодаши','Чатурдаши'];
+  var YOGA_RU = ['Вишкумбха','Прити','Аюшман','Саубхагья','Шобхана','Атиганда','Сукарма','Дхрити','Шула','Ганда','Вриддхи','Дхрува','Вьягхата','Харшана','Ваджра','Сиддхи','Вьятипата','Варияна','Паригха','Шива','Сиддха','Садхья','Шубха','Шукла','Брахма','Индра','Вайдхрити'];
+  var YOGA_HEAVY = { 0: 1, 5: 1, 8: 1, 9: 1, 12: 1, 16: 1, 18: 1, 26: 1 };
+  var KARANA_MOV = ['Бава','Балава','Каулава','Тайтила','Гара','Ваниджа','Вишти'];
+  var VARA_RU = ['Рави','Сома','Мангала','Будха','Гуру','Шукра','Шани'];
+  var VARA_FULL = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+
+  function tithiName(i) {
+    if (i === 14) return 'Пурнима';
+    if (i === 29) return 'Амавасья';
+    return (i < 15 ? 'Шукла' : 'Кришна') + ' · ' + TITHI_BASE[i % 15];
+  }
+  function karanaName(k) {
+    if (k === 0) return 'Кимстугхна';
+    if (k === 57) return 'Шакуни';
+    if (k === 58) return 'Чатушпада';
+    if (k === 59) return 'Нага';
+    return KARANA_MOV[(k - 1) % 7];
+  }
+  function isVishti(k) { return k >= 1 && k <= 56 && ((k - 1) % 7) === 6; }
+
+  // месяц 1..12, на восходе Солнца в точке lat/lonEast. Каждый день — объект панчанги.
+  function panchangaMonth(year, month, lat, lonEast) {
+    var dim = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    var days = [];
+    for (var d = 1; d <= dim; d++) {
+      var jd = Eph.sunriseJulian(year, month, d, lat, lonEast);
+      var p = Eph.panchangaAt(jd);
+      var vara = new Date(Date.UTC(year, month - 1, d)).getUTCDay();
+      days.push({
+        y: year, m: month, d: d,
+        jd: jd,
+        ms: (jd - 2440587.5) * MS_DAY,
+        tithiIndex: p.tithiIndex, tithi: tithiName(p.tithiIndex),
+        nakIndex: p.nakIndex, nakshatra: NAK_RU[p.nakIndex],
+        yogaIndex: p.yogaIndex, yoga: YOGA_RU[p.yogaIndex], yogaHeavy: !!YOGA_HEAVY[p.yogaIndex],
+        karanaIndex: p.karanaIndex, karana: karanaName(p.karanaIndex), vishti: isVishti(p.karanaIndex),
+        varaIndex: vara, vara: VARA_RU[vara], varaFull: VARA_FULL[vara],
+        elong: p.elong
+      });
+    }
+    return days;
+  }
+
   root.Forecast = {
     MS_DAY: MS_DAY, SIGN_RU: SIGN_RU, NAK_RU: NAK_RU, PLN_RU: PLN_RU, PLANETS9: PLANETS9,
     DASHA_YEARS: DASHA_YEARS, SIGN_LORD: SIGN_LORD,
@@ -183,7 +228,8 @@
     bodySid: bodySid, signAtKey: signAtKey, natalChart: natalChart,
     buildTimeline: buildTimeline, dashaLevels: dashaLevels, dashaSegments: dashaSegments,
     gocharaRow: gocharaRow, shaniStatus: shaniStatus, computeAshtakavarga: computeAshtakavarga,
-    GOCHARA_GOOD: GOCHARA_GOOD, GOCHARA_NOTE: GOCHARA_NOTE
+    GOCHARA_GOOD: GOCHARA_GOOD, GOCHARA_NOTE: GOCHARA_NOTE,
+    panchangaMonth: panchangaMonth, tithiName: tithiName, YOGA_RU: YOGA_RU
   };
 
 })(typeof window !== 'undefined' ? window : this);
