@@ -59,11 +59,22 @@
     Rahu:   { mantra:'ॐ रां राहवे नमः',  ru:'Ом Рам Рахаве Намаха',    deity:'Раху',   face:'юго-запад',                     day:'суббота',     mala:'агат или сандал',             phase:'убывающая Луна',            aim:'защита от наваждений и скрытых страхов, устранение внезапных препятствий' },
     Ketu:   { mantra:'ॐ कें केतवे नमः',  ru:'Ом Кем Кетаве Намаха',    deity:'Кету',   face:'юго-запад',                     day:'вторник или суббота', mala:'кошачий глаз или рудракша', phase:'убывающая Луна',            aim:'духовное освобождение, избавление от необъяснимых трудностей' }
   };
+  var DAY_DATIVE = {
+    'воскресенье': 'воскресеньям', 'понедельник': 'понедельникам', 'вторник': 'вторникам',
+    'среда': 'средам', 'четверг': 'четвергам', 'пятница': 'пятницам', 'суббота': 'субботам'
+  };
+  function dayDative(day) {
+    if (!day) return '';
+    if (day.indexOf(' или ') !== -1) {
+      return day.split(' или ').map(function (x) { return DAY_DATIVE[x] || x; }).join(' и ');
+    }
+    return DAY_DATIVE[day] || day;
+  }
   function sadhanaRec(p, count) {
     var s = SADHANA[p];
     return 'читайте мантру ' + s.deity + ' «' + s.ru + '» (' + s.mantra + ') ' +
       (count || 'по 1–3 круга чёток (108–324 раза)') + ' ежедневно, лицом на ' + s.face +
-      ', по ' + s.day + 'м; чётки — ' + s.mala + '. Лучшее время — ' + s.phase + '. Дарует: ' + s.aim + '.';
+      ', по ' + dayDative(s.day) + '; чётки — ' + s.mala + '. Лучшее время — ' + s.phase + '. Дарует: ' + s.aim + '.';
   }
 
   // ── сферы жизни для практического свода ─────────────────────────────────
@@ -279,7 +290,8 @@
     personality: personality, dashaText: dashaText, yearOverview: yearOverview,
     monthText: monthText, practicalCalendar: practicalCalendar, monthSpheres: monthSpheres,
     yearSpiritual: yearSpiritual, yearEpithet: yearEpithet,
-    houseOf: houseOf, SADHANA: SADHANA, SIG: SIG
+    houseOf: houseOf, housesRuled: housesRuled, sphereScore: sphereScore,
+    HOUSE_THEME: HOUSE_THEME, SADHANA: SADHANA, SIG: SIG
   };
 
 })(typeof window !== 'undefined' ? window : this);

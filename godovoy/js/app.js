@@ -5,7 +5,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  var F = window.Forecast, I = window.Interp, $ = function (id) { return document.getElementById(id); };
+  var F = window.Forecast, I = window.Interp, E = window.Enrich, $ = function (id) { return document.getElementById(id); };
   var clientMode = false, demoMode = false, orderUrl = 'https://goroskop1008.ru', promoCode = '';
 
   var MONTH_RU = ['Январь','Февраль','Март','Апрель','Май','Июнь',
@@ -53,6 +53,7 @@
   }
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+  function escAttr(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function ruDate(iso){ if(!iso)return ''; var p=iso.split('-'); return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:iso; }
 
   // 12 месяцев календарного 2027 (или от дня рождения — соляр)
@@ -88,14 +89,123 @@
 
   function ctaBlock(url, promo) {
     var promoHtml = promo ? '<div class="promo-line">🎁 Ваш промокод на полную версию: <b>' + esc(promo) + '</b></div>' : '';
-    return '<div class="cta-block"><div class="cta-title font-jaipur">Это — ознакомительная версия</div>' +
-      '<p>Полный персональный прогноз на 2027 год включает:</p><ul>' +
-      '<li>подробный разбор <b>всех 12 месяцев</b> — положение планет, что это значит для вас, упайи;</li>' +
-      '<li><b>практический календарь</b> по всем сферам: деньги и вложения, отношения, переезд, новые начинания;</li>' +
-      '<li><b>духовные практики (садханы)</b> с мантрами — что, сколько и как читать;</li>' +
-      '<li>разбор личности и натальную карту;</li>' +
-      '<li>готовый <b>PDF</b> — сохранить и распечатать.</li></ul>' + promoHtml +
-      '<a class="cta-btn" href="' + esc(url) + '" target="_blank" rel="noopener">Заказать полный гороскоп →</a></div>';
+    return '<div class="cta-block" id="sec-cta"><div class="cta-title font-jaipur">В полной версии</div>' +
+      '<p>Вы видите характер года и короткий акцент каждого месяца. Полный персональный прогноз на 2027 год включает:</p><ul>' +
+      '<li>подробный разбор <b>всех 12 месяцев</b> — даши, транзиты, сферы жизни и садхана с мантрой;</li>' +
+      '<li><b>упайи</b> по вашей карте — мантра, день, даан, почитание и камень (после консультации);</li>' +
+      '<li><b>благоприятные цвета</b> года и каждого месяца;</li>' +
+      '<li><b>удачные даты</b> по сферам: деньги, отношения, переезд, новые начинания;</li>' +
+      '<li>практический календарь, сила знаков (аштакаварга) и духовные практики;</li>' +
+      '<li>подарок — <b>Панчанга на 2027</b>: титхи, накшатра, йога, карана и вара на каждый день;</li>' +
+      '<li>натальную карту и готовый <b>PDF</b>, чтобы сохранить и распечатать.</li></ul>' + promoHtml +
+      '<a class="cta-btn" id="order-btn" href="' + escAttr(url) + '" target="_blank" rel="noopener">Заказать полный гороскоп →</a></div>';
+  }
+
+  function paras(arr) {
+    return (arr || []).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+  }
+  function monthKeyOf(m) {
+    var dt = new Date(m.midMs);
+    return dt.getUTCFullYear() + '-' + dt.getUTCMonth();
+  }
+  function buildDayMap(lat, lon, months) {
+    if (!isFinite(lat) || !isFinite(lon)) return null;
+    var keys = {};
+    for (var m = 0; m < 12; m++) keys['2027-' + m] = { y: 2027, m: m };
+    months.forEach(function (mo) {
+      var dt = new Date(mo.midMs);
+      keys[dt.getUTCFullYear() + '-' + dt.getUTCMonth()] = { y: dt.getUTCFullYear(), m: dt.getUTCMonth() };
+    });
+    var map = {};
+    Object.keys(keys).forEach(function (k) {
+      map[k] = F.panchangaMonth(keys[k].y, keys[k].m + 1, lat, lon);
+    });
+    return map;
+  }
+  function panchangaTable(days, birthNak) {
+    var rows = ['<table class="r-table panchanga-table"><thead><tr><th>Дата</th><th>Вара</th><th>Титхи</th><th>Накшатра</th><th>Йога</th><th>Карана</th><th>Тара</th></tr></thead><tbody>'];
+    days.forEach(function (d) {
+      var tara = E.taraOf(birthNak, d.nakIndex);
+      var tithiCls = (d.tithiIndex === 14 || d.tithiIndex === 29 || ((d.tithiIndex % 15) + 1) === 11) ? ' class="tithi-mark"' : '';
+      rows.push('<tr' + (tara.good ? ' class="tara-row-good"' : '') + '>' +
+        '<td>' + d.d + '</td>' +
+        '<td>' + esc(d.vara) + '</td>' +
+        '<td' + tithiCls + '>' + esc(d.tithi) + '</td>' +
+        '<td>' + esc(d.nakshatra) + '</td>' +
+        '<td' + (d.yogaHeavy ? ' class="yoga-heavy"' : '') + '>' + esc(d.yoga) + (d.yogaHeavy ? ' †' : '') + '</td>' +
+        '<td>' + esc(d.karana) + (d.vishti ? ' †' : '') + '</td>' +
+        '<td class="' + (tara.good ? 'tara-good' : (tara.bad ? 'tara-bad' : '')) + '">' + esc(tara.name) + '</td></tr>');
+    });
+    return rows.join('') + '</tbody></table>';
+  }
+  function renderColors(block) {
+    var h = ['<div class="r-h2 font-jaipur" id="sec-colors">Благоприятные цвета</div>'];
+    h.push(paras(block.paras));
+    h.push('<div class="color-chips">');
+    block.chips.forEach(function (c) {
+      h.push('<span class="color-chip" style="background:' + c.hex + ';color:' + c.ink + '">' + esc(c.text) + '</span>');
+    });
+    h.push('</div>');
+    h.push('<table class="r-table"><tr><th>Месяц</th><th>Планета месяца</th><th>Цвета</th><th>По карте</th></tr>');
+    block.months.forEach(function (r) {
+      h.push('<tr><td>' + esc(r.name) + '</td><td>' + esc(r.planet) + '</td><td>' + esc(r.colors) + '</td><td>' + esc(r.note) + '</td></tr>');
+    });
+    h.push('</table>');
+    return h.join('');
+  }
+  function renderUpaya(block) {
+    var h = ['<div class="r-h2 font-jaipur" id="sec-upaya">Упайи на 2027 год</div>'];
+    h.push(paras(block.intro));
+    block.items.forEach(function (it) {
+      h.push('<div class="remedy"><h4>' + esc(it.title) + '</h4><div class="reason">' + esc(it.reason) + '</div>');
+      h.push(paras(it.paras));
+      h.push('</div>');
+    });
+    if (block.nak) {
+      h.push('<div class="remedy"><h4>' + esc(block.nak.title) + '</h4>');
+      h.push(paras(block.nak.paras));
+      h.push('</div>');
+    }
+    return h.join('');
+  }
+  function renderLucky(block) {
+    var h = ['<div class="r-h2 font-jaipur" id="sec-lucky">Удачные даты</div>'];
+    h.push(paras(block.intro));
+    block.spheres.forEach(function (s) {
+      h.push('<p><b>' + esc(s.title) + '.</b> ' + esc(s.text) + '</p>');
+    });
+    h.push('<div class="r-h2 font-jaipur">Удачные даты по месяцам</div>');
+    block.months.forEach(function (m) {
+      h.push('<p class="lucky-month"><b>' + esc(m.name) + '.</b> ' + esc(m.text) + '</p>');
+    });
+    return h.join('');
+  }
+  function renderAshtaka(block) {
+    var h = ['<div class="r-h2 font-jaipur" id="sec-ashtaka">Сила знаков — сарва-аштакаварга</div>'];
+    h.push(paras(block.paras));
+    h.push('<table class="r-table"><tr><th>Знак</th><th>Бинду</th><th>Сила</th></tr>');
+    block.rows.forEach(function (r) {
+      h.push('<tr><td>' + esc(r.sign) + '</td><td>' + r.bindu + '</td><td>' + esc(r.tone) + '</td></tr>');
+    });
+    h.push('</table>');
+    return h.join('');
+  }
+  function renderPanchanga(chart, dayMap, place) {
+    var h = ['<div class="r-h1 font-jaipur" id="sec-panchanga" style="margin-top:14px;">Подарок: Панчанга на 2027</div><div class="gold-sep"></div>'];
+    if (!dayMap) {
+      h.push('<p>Панчангу не удалось посчитать: в карте нет координат места рождения.</p>');
+      return h.join('');
+    }
+    h.push(paras(E.panchangaIntro(chart, place)));
+    h.push('<p class="panchanga-note">' + esc(E.panchangaLegend()) + '</p>');
+    for (var m = 0; m < 12; m++) {
+      var days = dayMap['2027-' + m] || [];
+      h.push('<div class="panchanga-month"><div class="r-h2 font-jaipur">' + esc(MONTH_RU[m]) +
+        ' 2027 <span class="panchanga-hindu">· ' + esc(HINDU_MONTH[m]) + '</span></div>');
+      h.push('<p>' + esc(E.panchangaMonthBlurb(days, chart.moonNak)) + '</p>');
+      h.push('<div class="panchanga-scroll">' + panchangaTable(days, chart.moonNak) + '</div></div>');
+    }
+    return h.join('');
   }
 
   function buildReport(data) {
@@ -164,37 +274,46 @@
     I.yearOverview(chart, info).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
 
     if (data.demo) {
-      // ── ДЕМО: тизер календаря + один месяц + призыв заказать ──
-      var pc = I.practicalCalendar(chart, months);
+      // ── ДЕМО: обзор уже выше; все 12 месяцев кратко + запертые подробности ──
+      var pcDemo = I.practicalCalendar(chart, months);
       b.push('<div class="r-h2 font-jaipur">Практический календарь года</div>');
-      b.push('<p>' + esc(pc[0]) + '</p>');
-      if (pc[1]) b.push('<p>' + esc(pc[1]) + '</p>');
+      b.push('<p>' + esc(pcDemo[0]) + '</p>');
+      if (pcDemo[1]) b.push('<p>' + esc(pcDemo[1]) + '</p>');
       b.push('<p class="locked">🔒 Полный календарь по всем сферам — деньги и вложения, отношения, ' +
-        'переезд, новые начинания, а также месяцы осторожности — в полной версии прогноза.</p>');
+        'переезд, новые начинания — и удачные даты этих сфер в полной версии прогноза.</p>');
 
-      b.push('<div class="r-h1 font-jaipur" style="margin-top:14px;">Заглянем в один месяц</div><div class="gold-sep"></div>');
-      var dm = months[0];
-      b.push('<div class="month-block">' + monthDivider(dm.moIndex, dm.name) +
-        '<img class="month-img" src="images/months/' + (dm.moIndex + 1) + '.jpg" alt="" onerror="this.style.display=\'none\'">');
-      I.monthText(chart, dm).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
-      b.push('</div>');
-      b.push('<p class="locked">🔒 Остальные 11 месяцев, духовные практики и упайи — в полной версии.</p>');
+      b.push('<div class="r-h1 font-jaipur" id="sec-demo-months" style="margin-top:14px;">Двенадцать месяцев — коротко</div><div class="gold-sep"></div>');
+      b.push('<p>Ниже — личный акцент каждого месяца: какая даша задаёт тон и где быть внимательнее. Подробный разбор остаётся закрытым.</p>');
+      months.forEach(function (m) {
+        b.push('<div class="month-block month-teaser">' + monthDivider(m.moIndex, m.name));
+        E.monthTeaser(chart, m).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+        b.push('<p class="locked">Подробно — в полной версии.</p></div>');
+      });
       b.push(ctaBlock(data.orderUrl, data.promo));
     } else {
       // ── ПОЛНАЯ ВЕРСИЯ ──
       b.push('<div class="r-h2 font-jaipur">Практический календарь года</div>');
-      I.practicalCalendar(chart, months).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+      E.calendarWithDates(chart, months, data.dayMap).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+
+      if (data.dayMap) b.push(renderLucky(E.luckySection(chart, months, data.dayMap)));
+      b.push(renderColors(E.colorSection(chart, months)));
+      b.push(renderUpaya(E.upayaSection(chart, months, data.dayMap)));
+      b.push(renderAshtaka(E.ashtakaSection(chart, months)));
 
       b.push('<div class="r-h2 font-jaipur">Духовная практика на год</div>');
       I.yearSpiritual(chart, months).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
 
-      b.push('<div class="r-h1 font-jaipur" style="margin-top:14px;">Прогноз по месяцам</div><div class="gold-sep"></div>');
+      b.push('<div class="r-h1 font-jaipur" id="sec-months" style="margin-top:14px;">Прогноз по месяцам</div><div class="gold-sep"></div>');
       months.forEach(function (m) {
+        var days = data.dayMap ? data.dayMap[monthKeyOf(m)] : null;
         b.push('<div class="month-block">' + monthDivider(m.moIndex, m.name) +
           '<img class="month-img" src="images/months/' + (m.moIndex + 1) + '.jpg" alt="" onerror="this.style.display=\'none\'">');
         I.monthText(chart, m).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
+        E.monthExtras(chart, m, days).forEach(function (p) { b.push('<p>' + esc(p) + '</p>'); });
         b.push('</div>');
       });
+
+      b.push(renderPanchanga(chart, data.dayMap, data.place));
 
       b.push('<div class="r-h2 font-jaipur">Список литературы и источников</div>');
       b.push('<p>Прогноз опирается на классические тексты ведической астрологии (Джйотиш), прежде всего ' +
@@ -205,7 +324,8 @@
         '<li><b>Пхаладипика</b> (Мантешвара) — результаты транзитов планет (гочара);</li>' +
         '<li><b>Брихат-самхита</b> (Варахамихира) — учение о гочаре и Веддхе;</li>' +
         '<li><b>Бхригу Нанди Нади</b> — подход традиции Нади;</li>' +
-        '<li>классические трактаты по прогностике индийской астрологии.</li></ul>');
+        '<li>классические трактаты по прогностике индийской астрологии;</li>' +
+        '<li>панчанга года — восход по уравнению восхода; титхи и карана по расстоянию Луны от Солнца; накшатра и йога по сидерическим долготам (Лахири).</li></ul>');
       b.push('<p class="biblio-note">Положения планет рассчитаны по высокоточным эфемеридам; аянамша — ' +
         'Лахири, сидерический зодиак (Нирайна), узлы средние. Прогноз носит информационно-просветительский ' +
         'характер и не отменяет вашей свободной воли.</p>');
@@ -231,7 +351,8 @@
     var mode = $('mode').value;
     var months = buildMonths(chart, tl, mode, input);
     var nchart = window.Jyotish.build(chart.raw);
-    var data = { chart: chart, nchart: nchart, months: months, mode: mode,
+    var dayMap = buildDayMap(input.lat, input.lon, months);
+    var data = { chart: chart, nchart: nchart, months: months, mode: mode, dayMap: dayMap,
       name: $('cname').value, dob: $('dob').value, tob: $('tob').value, place: $('place').value,
       astrologer: $('astrologer').value, reportDate: $('reportDate').value,
       demo: demoMode, orderUrl: orderUrl, promo: promoCode };
@@ -241,6 +362,49 @@
     if (!clientMode) $('reportWrap').scrollIntoView({ behavior: 'smooth' });
   }
 
+  // Длинный отчёт (12 месяцев + панчанга на каждый день) не помещается в один
+  // холст html2canvas — режем на части ниже лимита браузера и сшиваем PDF.
+  function pdfChunks(holder) {
+    var chunks = [];
+    function park(node) {
+      var wrap = document.createElement('div');
+      wrap.className = 'pdf-chunk';
+      wrap.appendChild(node);
+      holder.appendChild(wrap);
+      return wrap;
+    }
+    var cover = holder.querySelector('.page');
+    if (cover) chunks.push(park(cover));
+    var body = holder.querySelector('.report-body');
+    var content = body && body.querySelector('.report-content');
+    if (!content) return chunks;
+    var blocks = Array.prototype.slice.call(content.children);
+    var chunk = null, inner = null;
+    function openChunk() {
+      chunk = document.createElement('div');
+      chunk.className = 'pdf-chunk';
+      var rb = document.createElement('div');
+      rb.className = 'report-body';
+      inner = document.createElement('div');
+      inner.className = 'report-content';
+      rb.appendChild(inner);
+      chunk.appendChild(rb);
+      holder.appendChild(chunk);
+    }
+    openChunk();
+    blocks.forEach(function (block) {
+      inner.appendChild(block);
+      if (chunk.scrollHeight > 5600 && inner.children.length > 1) {
+        inner.removeChild(block);
+        chunks.push(chunk);
+        openChunk();
+        inner.appendChild(block);
+      }
+    });
+    if (inner.children.length) chunks.push(chunk);
+    if (body.parentNode) body.parentNode.removeChild(body);
+    return chunks;
+  }
   function downloadPDF() {
     if (typeof html2pdf === 'undefined') { alert('Модуль PDF не загрузился'); return; }
     var src = $('report-root').cloneNode(true);
@@ -250,14 +414,26 @@
     while (src.firstChild) holder.appendChild(src.firstChild);
     stage.appendChild(holder); document.body.appendChild(stage);
     var opt = { margin: [12, 12, 14, 12], filename: 'prognoz-2027.pdf',
-      image: { type: 'jpeg', quality: 0.95 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1000 },
+      image: { type: 'jpeg', quality: 0.86 },
+      html2canvas: { scale: 1.5, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1000 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] } };
+      pagebreak: { mode: ['css', 'legacy'], avoid: ['.welcome-block', '.cta-block', '.remedy', '.year-epithet', '.chart-wrap'] } };
     var done = function () { if (stage.parentNode) stage.parentNode.removeChild(stage); };
+    var fail = function (err) {
+      console.error(err);
+      done();
+      alert('Не удалось собрать PDF. Попробуйте ещё раз.');
+    };
     (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () {
-      html2pdf().set(opt).from(holder).save().then(done).catch(done);
-    });
+      var chunks = pdfChunks(holder);
+      if (!chunks.length) { fail(new Error('empty')); return; }
+      var worker = html2pdf().set(opt).from(chunks[0]).toPdf();
+      for (var i = 1; i < chunks.length; i++) {
+        worker = worker.get('pdf').then(function (pdf) { pdf.addPage(); })
+          .from(chunks[i]).toContainer().toCanvas().toPdf();
+      }
+      worker.save().then(done).catch(fail);
+    }).catch(fail);
   }
 
   // исторический часовой пояс по IANA-зоне на дату рождения
@@ -274,6 +450,23 @@
       return Math.round(offAt(new Date(g - o1 * 3600000)) * 4) / 4;
     } catch (e) { return null; }
   }
+  // если геокодер молчит — координаты из встроенной базы городов и исторический пояс
+  function localCityFix() {
+    var place = $('place').value.trim().toLowerCase();
+    var cities = (window.AstroData && AstroData.CITIES) || [];
+    var zones = (window.AstroData && AstroData.ZONE_OF) || {};
+    var hit = null;
+    for (var i = 0; i < cities.length; i++) {
+      if (String(cities[i][0]).toLowerCase() === place) { hit = cities[i]; break; }
+    }
+    if (!hit) return false;
+    $('lat').value = hit[1]; $('lon').value = hit[2];
+    var dob = $('dob').value.split('-'), tob = ($('tob').value || '12:00').split(':');
+    var zone = zones[hit[0]];
+    var off = zone ? offsetForDate(zone, +dob[0], +dob[1], +dob[2], +tob[0] || 0, +tob[1] || 0) : null;
+    $('tz').value = (off == null) ? hit[3] : off;
+    return true;
+  }
   // геокодирование города (онлайн) → координаты + пояс → генерация
   function geocodeAndGen() {
     var place = $('place').value.trim();
@@ -286,9 +479,9 @@
           var dob = $('dob').value.split('-'), tob = ($('tob').value || '12:00').split(':');
           var off = r.timezone ? offsetForDate(r.timezone, +dob[0], +dob[1], +dob[2], +tob[0] || 0, +tob[1] || 0) : null;
           $('tz').value = (off == null) ? Math.round(r.longitude / 15) : off;
-        }
+        } else localCityFix();
         generate();
-      }).catch(function () { generate(); });
+      }).catch(function () { localCityFix(); generate(); });
   }
 
   function init() {
