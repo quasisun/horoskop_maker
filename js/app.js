@@ -698,8 +698,8 @@
     });
     rows.push('<tr><td><b>Итого</b></td><td><b>' + gm.total + ' / 36</b></td><td><b>' + esc(gm.verdict) + '</b></td></tr></table>');
     body.push(rows.join(''));
-    body.push('<p style="font-size:12px;color:#8a7a68;">Расчёт по классической системе Ашта-кута (8 кут, метод Б. В. Рамана). ' +
-      'В разных традициях отдельные баллы (особенно Йони и Вашья) могут незначительно различаться.</p>');
+    body.push('<p style="font-size:12px;color:#8a7a68;">Расчёт по классической системе Ашта-кута (8 кут): йони — по таблице Saravali, снятие дош — по Мухурта-чинтамани, гл. 6. ' +
+      'В разных традициях отдельные баллы (гана, вашья) могут различаться на 1 балл.</p>');
 
     if (gm.doshas.length) {
       body.push('<div class="r-h2 font-jaipur">Важные предостережения (доши)</div>');
@@ -788,7 +788,7 @@
   function updateCompatUI() {
     var compat = isCompat();
     $('person2Card').classList.toggle('hidden', !compat);
-    $('birthHeading').textContent = compat ? 'Данные рождения — первый человек' : 'Данные рождения';
+    $('birthHeading').textContent = compat ? 'Данные рождения — он, жених' : 'Данные рождения';
   }
 
   function showOverlay(msg) { $('overlayMsg').textContent = msg; $('overlay').classList.add('show'); }
